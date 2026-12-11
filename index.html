@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Planner 2027</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Planner 2027">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#23408e">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<style>body{font-family:-apple-system,system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#f6f4ef;color:#23408e}
+.c{max-width:340px;padding:24px;text-align:center}input{width:100%;box-sizing:border-box;font-size:17px;padding:12px;border:1px solid #c9c2b4;border-radius:10px;margin:12px 0}
+button{font-size:17px;padding:12px 20px;border:0;border-radius:10px;background:#23408e;color:#fff;width:100%}#e{color:#a33;min-height:1.2em}</style></head>
+<body><div class="c" id="box"><p>Abrindo o planner…</p></div>
+<script>
+(async()=>{
+const K='planner2027:chave',box=document.getElementById('box');
+const q=new URLSearchParams(location.search).get('k');
+const b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function abrir(p){
+  const r=await fetch('app.enc',{cache:'no-cache'}).catch(()=>caches.match('app.enc'));
+  const d=await r.json();
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(d.salt),iterations:100000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b(d.iv)},key,b(d.ct)));
+  localStorage.setItem(K,p);
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  document.documentElement.replaceWith(document.adoptNode(doc.documentElement));
+  for(const o of [...document.querySelectorAll('script')]){const n=document.createElement('script');n.textContent=o.textContent;o.replaceWith(n);}
+}
+function pedir(msg){
+  box.innerHTML='<p><b>Planner 2027</b></p><p>Cole aqui a chave do seu planner (só na primeira vez).</p><input id="k" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="e"></div><button id="ok">Abrir</button>';
+  document.getElementById('e').textContent=msg||'';
+  document.getElementById('ok').onclick=()=>{const v=document.getElementById('k').value.trim().replace(/^.*[?&]k=/,'').replace(/[#&].*$/,'');abrir(v).catch(()=>pedir('Chave não confere. Confira e tente de novo.'));};
+}
+const p=q||localStorage.getItem(K);
+if(!p)return pedir();
+try{await abrir(p);}catch(e){localStorage.removeItem(K);pedir('Não consegui abrir com essa chave.');}
+})();
+</script></body></html>
